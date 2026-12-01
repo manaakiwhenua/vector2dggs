@@ -477,15 +477,9 @@ def write_partition(
     # directory names - so it always follows the final requested cell_id
     # mode, regardless of compact.
     emit_string = cell_id == const.CellIdMode.STRING.value
-    string_native = pa.string() == indexer.CELL_ARROW_TYPE
-    if emit_string and not string_native:
-        partition_df[partition_col] = indexer.cells_to_string(
-            partition_df[partition_col]
-        )
-    elif not emit_string and string_native:
-        partition_df[partition_col] = indexer.cells_to_uint64(
-            partition_df[partition_col]
-        )
+    render = indexer.cells_to_string if emit_string else indexer.cells_to_uint64
+    if indexer.needs_rendering(emit_string):
+        partition_df[partition_col] = render(partition_df[partition_col])
     partition_arrow_type = pa.string() if emit_string else pa.uint64()
     partition_df[partition_col] = partition_df[partition_col].astype(
         "string" if emit_string else "uint64"
@@ -495,8 +489,7 @@ def write_partition(
     # (mirroring geo_serialisation_method's own compact-gating in _polyfill):
     # compaction needs the native form to correctly group sibling cells, so
     # no conversion happens here when compacting.
-    if not compact and emit_string != string_native:
-        render = indexer.cells_to_string if emit_string else indexer.cells_to_uint64
+    if not compact and indexer.needs_rendering(emit_string):
         if dggs_col in partition_df.columns:
             partition_df[dggs_col] = render(partition_df[dggs_col])
         else:
@@ -855,7 +848,7 @@ def _merge_partition_files(
         # (native, for capable backends) cell form; string output - the
         # final, one-time conversion - only happens here, after both.
         emit_string = cell_id == const.CellIdMode.STRING.value
-        if emit_string != (pa.string() == indexer.CELL_ARROW_TYPE):
+        if indexer.needs_rendering(emit_string):
             render = indexer.cells_to_string if emit_string else indexer.cells_to_uint64
             # typed explicitly: within can leave a directory with no rows, and
             # an empty rendered index would otherwise be object (Arrow null),

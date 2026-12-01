@@ -23,7 +23,6 @@ MIN_ISEA9R, MAX_ISEA9R = 0, 16
 MIN_IVEA9R, MAX_IVEA9R = 0, 16
 MIN_RTEA9R, MAX_RTEA9R = 0, 16
 MIN_HEALPIX, MAX_HEALPIX = 0, 26
-MIN_HEALPIX_NUNIQ, MAX_HEALPIX_NUNIQ = 0, 26
 MIN_GNOSIS, MAX_GNOSIS = 0, 28
 DGGS_MAX_RES = {
     "h3": MAX_H3,
@@ -38,7 +37,6 @@ DGGS_MAX_RES = {
     "ivea9r": MAX_IVEA9R,
     "rtea9r": MAX_RTEA9R,
     "healpix": MAX_HEALPIX,
-    "healpix_nuniq": MAX_HEALPIX_NUNIQ,
     "gnosis": MAX_GNOSIS,
 }
 
@@ -135,7 +133,6 @@ DEFAULT_DGGS_PARENT_RES = {
     "ivea9r": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
     "rtea9r": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
     "healpix": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
-    "healpix_nuniq": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
     "gnosis": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
 }
 

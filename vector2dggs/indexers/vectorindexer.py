@@ -165,6 +165,14 @@ class VectorIndexer(ABC, Generic[CellId]):
         """
         return [str(c) for c in cells]
 
+    def needs_rendering(self, emit_string: bool) -> bool:
+        """
+        Whether the requested output form differs from the working form, so
+        the output boundary must call cells_to_string / cells_to_uint64. A
+        backend whose integer output is not its working integer overrides.
+        """
+        return emit_string != bool(pa.string() == self.CELL_ARROW_TYPE)
+
     def check_mode(self, mode: const.ContainmentMode) -> None:
         """
         Reject a mode this backend cannot express, naming the alternatives.
