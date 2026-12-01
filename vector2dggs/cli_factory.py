@@ -259,6 +259,10 @@ def make_dggs_command(
             common.check_resolution_range(resolution, indexer)
         except ValueError as e:
             raise click.BadParameter(str(e), param_hint="-r/--resolution") from e
+        try:
+            common.check_compaction(compact, indexer)
+        except ValueError as e:
+            raise click.BadParameter(str(e), param_hint="-co/--compact") from e
 
         con, vector_input = common.db_conn_and_input_path(vector_input)
         layer = common.resolve_layer(vector_input, layer, con)

@@ -95,6 +95,9 @@ class VectorIndexer(ABC, Generic[CellId]):
     # when the backend has exactly one grid.
     GRID_DEFAULT: str | None = None
 
+    # False: common.check_compaction rejects -co for this backend.
+    SUPPORTS_COMPACTION: bool = True
+
     # Distribution names of the libraries this backend indexes with, for the
     # output's dataset metadata.
     LIBRARIES: tuple[str, ...] = ()

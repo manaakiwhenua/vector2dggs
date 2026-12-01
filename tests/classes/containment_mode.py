@@ -26,6 +26,8 @@ RES = {
     # 14, not 13: at 13 every cell the test square's edges cross has its
     # centre outside it, so within equals centre there
     "gnosis": 14,
+    "isea7h": 10,
+    "isea3h": 18,
 }
 
 # Several cells across at every RES above, with a boundary that cuts through
@@ -197,6 +199,14 @@ class TestHEALPixContainmentMode(ContainmentModeScenarios, TestCase):
 
 class TestGNOSISContainmentMode(ContainmentModeScenarios, TestCase):
     DGGS = "gnosis"
+
+
+class TestISEA7HContainmentMode(ContainmentModeScenarios, TestCase):
+    DGGS = "isea7h"
+
+
+class TestISEA3HContainmentMode(ContainmentModeScenarios, TestCase):
+    DGGS = "isea3h"
 
 
 class TestA5WithinUnsupported(TestCase):

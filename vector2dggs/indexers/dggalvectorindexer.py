@@ -139,11 +139,17 @@ def _edge_neighbours(dggrs: Any, zone: int) -> list[int]:
     return [int(buf[i]) for i in range(n)]
 
 
+def _primary_parents(dggrs: Any, zones: np.ndarray) -> np.ndarray:
+    impl, fn = dggrs.impl, _lib.DGGRS_getZonePrimaryParent
+    return np.fromiter((fn(impl, z) for z in zones.tolist()), np.uint64, len(zones))
+
+
 class DGGALVectorIndexer(VectorIndexer[str | int]):
     """
-    Integration for the nested (single-parent) grids of DGGAL: the rhombic
-    ISEA/IVEA/RTEA 4R and 9R grids and HEALPix. Zones are worked as uint64
-    throughout; the structured text ID is produced at the output boundary.
+    Integration for DGGAL's nested grids (the rhombic ISEA/IVEA/RTEA 4R and
+    9R, HEALPix, GNOSIS); DGGALHexVectorIndexer overrides for the hexagonal
+    ones. Zones are worked as uint64 throughout; the structured text ID is
+    produced at the output boundary.
 
     DGGAL has no polygon fill or line trace. Polygons are filled from
     listZones over the bounding box filtered on zone centroids, and lines by
@@ -474,6 +480,79 @@ def _nuniq_to_hierarchical(uniq: np.ndarray) -> np.ndarray:
         | (i * side + j),
         dtype=np.uint64,
     )
+
+
+class DGGALHexVectorIndexer(DGGALVectorIndexer):
+    """
+    The hexagonal grids: ISEA/IVEA/RTEA 7H, their Z7 variants, and 3H. A
+    zone has several parents; partitioning uses DGGAL's primary parent. No
+    compaction.
+    """
+
+    SUPPORTS_COMPACTION = False
+
+    def _neighbours(self, cell: str | int) -> list[int]:
+        # all of a hexagon's neighbours share an edge with it
+        return _edge_neighbours(self.dggrs, self._zone(cell))
+
+    def _ancestors(self, zones: np.ndarray, parent_res: int) -> np.ndarray:
+        d = self.dggrs
+        out = zones.copy()
+        levels = np.fromiter((_zone_level(d, z) for z in zones.tolist()), np.int64)
+        for step in range(int((levels - parent_res).max(initial=0))):
+            pending = levels - parent_res > step
+            unique, inverse = np.unique(out[pending], return_inverse=True)
+            out[pending] = _primary_parents(d, unique)[inverse]
+        return out
+
+    def compaction(
+        self,
+        df: pd.DataFrame,
+        res: int,
+        col_order: list[str],
+        dggs_col: str,
+        id_field: str | Sequence[str],
+        parent_res: int,
+    ) -> pd.DataFrame:
+        raise NotImplementedError(f"'{self.dggs}' has no compaction rule yet")
+
+
+class ISEA7HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "ISEA7H"
+
+
+class IVEA7HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "IVEA7H"
+
+
+class RTEA7HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "RTEA7H"
+
+
+class ISEA7HZ7VectorIndexer(DGGALHexVectorIndexer):
+    """ISEA7H with Z7 identifiers: the same zones, integers past 2^63."""
+
+    DGGRS_CLASS = "ISEA7H_Z7"
+
+
+class IVEA7HZ7VectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "IVEA7H_Z7"
+
+
+class RTEA7HZ7VectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "RTEA7H_Z7"
+
+
+class ISEA3HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "ISEA3H"
+
+
+class IVEA3HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "IVEA3H"
+
+
+class RTEA3HVectorIndexer(DGGALHexVectorIndexer):
+    DGGRS_CLASS = "RTEA3H"
 
 
 class HEALPixVectorIndexer(DGGALVectorIndexer):

@@ -17,6 +17,8 @@ RES = {
     "isea9r": 8,
     "healpix": 13,
     "gnosis": 13,
+    "isea7h": 9,
+    "isea3h": 16,
 }
 # fine enough that multiple cell centres fall inside the test hole
 HOLE_RES = {
@@ -28,6 +30,8 @@ HOLE_RES = {
     "isea9r": 10,
     "healpix": 15,
     "gnosis": 15,
+    "isea7h": 11,
+    "isea3h": 19,
 }
 
 

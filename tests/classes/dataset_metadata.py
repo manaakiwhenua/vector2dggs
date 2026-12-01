@@ -11,7 +11,18 @@ from ..data.datapaths import TEST_FILE_PATH, TEST_LAYER_NAME
 from .base import TestRunthrough, skip_unless_backend
 
 OGC_URI = "https://www.opengis.net/def/dggrs/OGC/1.0/rHEALPix"
-BACKENDS = ("h3", "rhp", "s2", "a5", "geohash", "isea9r", "healpix", "gnosis")
+BACKENDS = (
+    "h3",
+    "rhp",
+    "s2",
+    "a5",
+    "geohash",
+    "isea9r",
+    "healpix",
+    "gnosis",
+    "isea7h",
+    "isea3h",
+)
 RES = {
     "h3": 8,
     "s2": 13,
@@ -21,6 +32,8 @@ RES = {
     "isea9r": 8,
     "healpix": 13,
     "gnosis": 13,
+    "isea7h": 9,
+    "isea3h": 16,
 }
 
 

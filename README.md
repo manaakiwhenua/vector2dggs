@@ -12,7 +12,7 @@ Currently this tool supports the following DGGSs:
 - [rHEALPix](https://datastore.landcareresearch.co.nz/dataset/rhealpix-discrete-global-grid-system) (the [OGC-registered grid](https://www.opengis.net/def/dggrs/OGC/1.0/rHEALPix) by default; see `--grid`)
 - [S2](https://s2geometry.io/)
 - [A5](https://a5geo.org/)
-- Via [DGGAL](https://dggal.org): ISEA4R, IVEA4R, RTEA4R, ISEA9R, IVEA9R, RTEA9R, HEALPix (NUNIQ integers, DGGAL text identifiers), and the GNOSIS Global Grid
+- Via [DGGAL](https://dggal.org): ISEA4R, IVEA4R, RTEA4R, ISEA9R, IVEA9R, RTEA9R, HEALPix, the GNOSIS Global Grid, and the hexagonal ISEA7H, IVEA7H, RTEA7H (each also under Z7 indexing), ISEA3H, IVEA3H and RTEA3H
 
 ... and the following geocode systems:
 
@@ -43,7 +43,7 @@ The `a5` extra uses the [A5 v1 index](https://a5geo.org/blog/2026/10/14/a5-v1) (
 
 ## Usage
 
-All commands (`h3`, `rhp`, `s2`, `a5`, `geohash`, and the DGGAL grids `isea4r`, `ivea4r`, `rtea4r`, `isea9r`, `ivea9r`, `rtea9r`, `healpix`, `gnosis`) share the same interface:
+All commands (`h3`, `rhp`, `s2`, `a5`, `geohash`, and the DGGAL grids `isea4r`, `ivea4r`, `rtea4r`, `isea9r`, `ivea9r`, `rtea9r`, `healpix`, `gnosis`, `isea7h`, `ivea7h`, `rtea7h`, `isea7h_z7`, `ivea7h_z7`, `rtea7h_z7`, `isea3h`, `ivea3h`, `rtea3h`) share the same interface:
 
 ```bash
 vector2dggs <dggs> [OPTIONS] VECTOR_INPUT OUTPUT_DIRECTORY
@@ -54,7 +54,7 @@ vector2dggs <dggs> [OPTIONS] VECTOR_INPUT OUTPUT_DIRECTORY
 - `-r`/`--resolution`: the target DGGS resolution. Each output row is one (feature, cell) pair; by default a cell is included when its centre point falls inside the feature, uniformly across all backends (see `-m`/`--mode`).
 - `-pr`/`--parent_res`: a coarser resolution used to partition the output (hive directories such as `h3_03=…`); defaults to a fixed offset below the target resolution.
 - `-id`/`--id_field`: the feature identifier carried into the output. Repeat it for a composite identifier (`-id region -id parcel_no`): each field becomes an output column, in the order given, and rows sharing the whole key are treated as one feature. Defaults to the input's own internal ID where one exists (a GPKG's FID column, or a DB table's primary key, every column of a composite one); otherwise falls back to a synthetic index tied to row position in the read order — stable across repeated runs of the same unchanged input, but not portable to a different export/copy of the same data.
-- `-co`/`--compact`: merges complete sets of sibling cells belonging to one feature (grouped by whichever id_field is in play, explicit, auto-detected, or synthetic, and by the joint key when it is composite), to no coarser than the parent resolution. Compacted output expands back to exactly the full-resolution result.
+- `-co`/`--compact`: merges complete sets of sibling cells belonging to one feature (grouped by whichever id_field is in play, explicit, auto-detected, or synthetic, and by the joint key when it is composite), to no coarser than the parent resolution. Compacted output expands back to exactly the full-resolution result. Not yet available for the hexagonal DGGAL grids (7H, 3H), whose cells have several parents; `-co` is rejected there.
 - `--geo`: plain Parquet by default; `point` or `polygon` writes GeoParquet (v1.1.0) cell geometries instead.
 - `-m`/`--mode`: which of a polygon's cells are indexed. See [Containment modes](#containment-modes) below.
 - `--grid` (rHEALPix only): which rHEALPix grid to index to, as a registered DGGRS URI or a parameter spec. The default is the [OGC-registered rHEALPix DGGRS](https://www.opengis.net/def/dggrs/OGC/1.0/rHEALPix): WGS84, N_side 3, polar squares 0 and 0, central meridian 50° E, as DGGAL and OGC API - DGGS servers use it. A spec `<north square><south square><N_side>[@<central meridian>]` builds a WGS84 grid with those parameters: `003` is the OGC layout with the meridian at 0° (the default before 0.28), `113` and `123@50` move the polar squares, and `003@50` is the OGC grid itself. N_side 2 or 3 (the finest resolution is 15 for N_side 3 and 24 for 2). Grids name different cells (between `003` and the default, equatorial cells coincide from resolution 2 up under different identifiers; polar cells differ), so output is only meaningful with its grid.

@@ -10,7 +10,9 @@ from vector2dggs.commands import (
     gnosis,
     h3,
     healpix,
+    isea3h,
     isea4r,
+    isea7h,
     isea9r,
     rhp,
     s2,
@@ -50,6 +52,8 @@ class RunthroughScenarios:
     # fine enough that cells actually fit inside these small features;
     # at POLYGON_RES none do, and within is legitimately empty
     WITHIN_RES: str
+    # False: the compaction scenarios assert -co is rejected, then skip
+    COMPACTS = True
 
     @classmethod
     def setUpClass(cls):
@@ -59,6 +63,13 @@ class RunthroughScenarios:
     # -- helpers -----------------------------------------------------------
 
     def _run(self, dataset, res, *extra):
+        if "-co" in extra and not self.COMPACTS:
+            with self.assertRaisesRegex(ValueError, "--compact is not supported"):
+                self._invoke(dataset, res, *extra)
+            self.skipTest(f"{self.DGGS} rejects --compact")
+        self._invoke(dataset, res, *extra)
+
+    def _invoke(self, dataset, res, *extra):
         path, layer, _, _ = dataset
         self.COMMAND(
             [
@@ -409,3 +420,21 @@ class TestGNOSIS(RunthroughScenarios, TestRunthrough):
     POLYGON_RES = "13"
     LINE_RES = "15"
     WITHIN_RES = "17"
+
+
+class TestISEA7H(RunthroughScenarios, TestRunthrough):
+    DGGS = "isea7h"
+    COMMAND = staticmethod(isea7h)
+    COMPACTS = False
+    POLYGON_RES = "9"
+    LINE_RES = "11"
+    WITHIN_RES = "13"
+
+
+class TestISEA3H(RunthroughScenarios, TestRunthrough):
+    DGGS = "isea3h"
+    COMMAND = staticmethod(isea3h)
+    COMPACTS = False
+    POLYGON_RES = "16"
+    LINE_RES = "19"
+    WITHIN_RES = "22"

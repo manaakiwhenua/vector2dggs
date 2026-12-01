@@ -18,6 +18,8 @@ RES = {
     "isea9r": 9,
     "healpix": 14,
     "gnosis": 14,
+    "isea7h": 10,
+    "isea3h": 18,
 }
 
 # A closed ring and an open line, both with diagonal runs: a path-based
