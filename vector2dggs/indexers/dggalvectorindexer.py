@@ -255,7 +255,9 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
             return [int(z) for z in zones]
 
         def _child(cell: str | int, target: int) -> int:
-            return self.children_at_res(cell, target)[0]
+            # one representative, without listing every descendant
+            zone = self._zone(cell)
+            return int(d.getFirstSubZone(zone, target - self.get_resolution(zone)))
 
         return self.compaction_common(
             df,
@@ -307,16 +309,89 @@ class RTEA9RVectorIndexer(DGGALVectorIndexer):
     DGGRS_CLASS = "RTEA9R"
 
 
+# DGGAL's two HEALPix grids name the same nested cells differently. Its
+# hierarchical integer is level << 56 | base << 52 | (i * 2^level + j),
+# row-major within the base cell; NUNIQ is 4 * 4^level + base' * 4^level +
+# morton(j, 2^level - 1 - i), with base' = base ^ 2. Verified on random zones
+# at every level; tests/classes/dggal.py re-checks it against the library's
+# own geometry, so a change to DGGAL's layout fails there, not silently.
+_LEVEL_SHIFT, _BASE_SHIFT, _LOW_MASK = 56, 52, (1 << 52) - 1
+
+
+def _interleave(x: np.ndarray, y: np.ndarray, level: np.ndarray) -> np.ndarray:
+    """Morton index of (x, y), x in the even bits, for level bits each."""
+    out = np.zeros_like(x, dtype=np.uint64)
+    for bit in range(int(level.max()) if len(level) else 0):
+        out |= ((x >> np.uint64(bit)) & np.uint64(1)) << np.uint64(2 * bit)
+        out |= ((y >> np.uint64(bit)) & np.uint64(1)) << np.uint64(2 * bit + 1)
+    return out
+
+
+def _deinterleave(m: np.ndarray, level: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    x = np.zeros_like(m, dtype=np.uint64)
+    y = np.zeros_like(m, dtype=np.uint64)
+    for bit in range(int(level.max()) if len(level) else 0):
+        x |= ((m >> np.uint64(2 * bit)) & np.uint64(1)) << np.uint64(bit)
+        y |= ((m >> np.uint64(2 * bit + 1)) & np.uint64(1)) << np.uint64(bit)
+    return x, y
+
+
+def _hierarchical_to_nuniq(zones: np.ndarray) -> np.ndarray:
+    level = zones >> np.uint64(_LEVEL_SHIFT)
+    base = (zones >> np.uint64(_BASE_SHIFT)) & np.uint64(0xF)
+    low = zones & np.uint64(_LOW_MASK)
+    side = np.uint64(1) << level
+    i, j = low // side, low % side
+    within = _interleave(j, side - np.uint64(1) - i, level)
+    per_base = np.uint64(4) ** level
+    return np.asarray(
+        np.uint64(4) * per_base + (base ^ np.uint64(2)) * per_base + within,
+        dtype=np.uint64,
+    )
+
+
+def _nuniq_to_hierarchical(uniq: np.ndarray) -> np.ndarray:
+    # 4 * 4^level <= uniq < 16 * 4^level
+    level = (np.floor(np.log2(uniq.astype(np.float64)) / 2) - 1).astype(np.uint64)
+    per_base = np.uint64(4) ** level
+    ipix = uniq - np.uint64(4) * per_base
+    base, within = ipix // per_base, ipix % per_base
+    side = np.uint64(1) << level
+    j, y = _deinterleave(within, level)
+    i = side - np.uint64(1) - y
+    return np.asarray(
+        (level << np.uint64(_LEVEL_SHIFT))
+        | ((base ^ np.uint64(2)) << np.uint64(_BASE_SHIFT))
+        | (i * side + j),
+        dtype=np.uint64,
+    )
+
+
 class HEALPixVectorIndexer(DGGALVectorIndexer):
-    """HEALPix, with DGGAL's hierarchical text identifiers."""
+    """
+    HEALPix, worked on DGGAL's hierarchical grid (text identifiers like
+    `GB-EFC`), with `--cell-id uint64` rendered as NUNIQ (4 * 4^level +
+    nested index: what healpy and MOC files read, the level recoverable
+    from the value so compacted output stays decodable). DGGAL's own
+    `HEALPix_NUNIQ` grid is not used: its compactZones in 0.0.7 never
+    shrinks the array it compacts, leaving stale zones behind the result.
+    """
 
     DGGRS_CLASS = "HEALPix"
 
+    def needs_rendering(self, emit_string: bool) -> bool:
+        return True
 
-class HEALPixNUNIQVectorIndexer(DGGALVectorIndexer):
-    """HEALPix with NUNIQ identifiers: the same zones as HEALPix, named differently."""
+    def cells_to_uint64(self, cells: Iterable[str | int]) -> np.ndarray:
+        zones = np.fromiter((self._zone(c) for c in cells), dtype=np.uint64)
+        return _hierarchical_to_nuniq(zones)
 
-    DGGRS_CLASS = "HEALPix_NUNIQ"
+    def grid_metadata(self) -> dict[str, Any]:
+        return {
+            "codespace": self.CODESPACE,
+            "grid": self.DGGRS_CLASS,
+            "identifiers": {"string": "DGGAL hierarchical", "uint64": "NUNIQ"},
+        }
 
 
 class GNOSISGlobalGridVectorIndexer(DGGALVectorIndexer):

@@ -176,6 +176,65 @@ class TestISEA9RGrid(DGGALGridScenarios, TestCase):
 class TestHEALPixGrid(DGGALGridScenarios, TestCase):
     DGGS = "healpix"
 
+    def test_integers_are_nuniq_and_strings_are_hierarchical(self):
+        import dggal
+
+        cell = self.centre._cell_at(174.7, -41.3, self.res)
+        # the working form is DGGAL's hierarchical zone, so both outputs
+        # are renderings of it
+        self.assertTrue(self.centre.needs_rendering(emit_string=True))
+        self.assertTrue(self.centre.needs_rendering(emit_string=False))
+        (text,) = self.centre.cells_to_string([cell])
+        self.assertEqual(self.centre._zone(text), cell)
+        self.assertEqual(dggal.HEALPix().getZoneFromTextID(text), cell)
+        # NUNIQ: 4 * 4^level + nested index, the level recoverable from it
+        (uniq,) = self.centre.cells_to_uint64([cell]).tolist()
+        base = 4 * 4**self.res
+        self.assertTrue(base <= uniq < base + 12 * 4**self.res)
+        nuniq = dggal.HEALPix_NUNIQ()
+        self.assertEqual(
+            uniq, nuniq.getZoneFromWGS84Centroid(self.res, dggal.GeoPoint(-41.3, 174.7))
+        )
+        ring = [(float(p.lon), float(p.lat)) for p in nuniq.getZoneWGS84Vertices(uniq)]
+        self.assertTrue(
+            self.centre.cell_to_polygon(cell).equals_exact(Polygon(ring), 1e-9)
+        )
+
+    def test_identifier_arithmetic_matches_the_library(self):
+        """The hierarchical <-> NUNIQ conversion is bit arithmetic on DGGAL's
+        layout; the library's own geometry is the reference it must match."""
+        import random
+
+        import dggal
+
+        from vector2dggs.indexers.dggalvectorindexer import (
+            _hierarchical_to_nuniq,
+            _nuniq_to_hierarchical,
+        )
+
+        hier, nuniq = dggal.HEALPix(), dggal.HEALPix_NUNIQ()
+        rng = random.Random(7)
+        points = [
+            (rng.randint(0, 14), rng.uniform(-89.9, 89.9), rng.uniform(-180, 180))
+            for _ in range(300)
+        ]
+        want_h = np.array(
+            [
+                int(hier.getZoneFromWGS84Centroid(lv, dggal.GeoPoint(la, lo)))
+                for lv, la, lo in points
+            ],
+            dtype=np.uint64,
+        )
+        want_n = np.array(
+            [
+                int(nuniq.getZoneFromWGS84Centroid(lv, dggal.GeoPoint(la, lo)))
+                for lv, la, lo in points
+            ],
+            dtype=np.uint64,
+        )
+        np.testing.assert_array_equal(_hierarchical_to_nuniq(want_h), want_n)
+        np.testing.assert_array_equal(_nuniq_to_hierarchical(want_n), want_h)
+
 
 class TestISEA4RGrid(DGGALGridScenarios, TestCase):
     DGGS = "isea4r"
