@@ -156,6 +156,63 @@ class DGGALGridScenarios:
         self.assertEqual(meta["grid"], self.centre.DGGRS_CLASS)
         self.assertIsNotNone(self.centre.library_versions()["dggal"])
 
+    def test_direct_calls_match_the_wrapper(self):
+        """The indexer calls DGGAL's C functions through the wrapper's cffi
+        handles, an undocumented surface; the wrapper's own answers are the
+        reference, so a binding change fails here rather than silently."""
+        import dggal
+
+        from vector2dggs.indexers import dggalvectorindexer as direct
+
+        d = self.dggrs
+        bounds = (174.5, -41.5, 175.2, -40.9)
+        zones = direct._list_zones(d, self.res, bounds)
+        extent = dggal.GeoExtent(
+            ll=dggal.GeoPoint(bounds[1], bounds[0]),
+            ur=dggal.GeoPoint(bounds[3], bounds[2]),
+        )
+        self.assertEqual(
+            zones.tolist(), [int(z) for z in d.listZones(self.res, extent)]
+        )
+        self.assertGreater(len(zones), 100)
+        sample = zones[:: max(1, len(zones) // 40)]
+
+        def lonlat(points):
+            return np.array([(float(p.lon), float(p.lat)) for p in points])
+
+        np.testing.assert_allclose(
+            direct._centroids(d, sample),
+            lonlat(d.getZoneWGS84Centroid(int(z)) for z in sample),
+            atol=1e-9,
+        )
+        for z, corners in zip(sample, direct._corners(d, sample), strict=True):
+            np.testing.assert_allclose(
+                corners, lonlat(d.getZoneWGS84Vertices(int(z))), atol=1e-9
+            )
+            np.testing.assert_allclose(
+                direct._refined_outline(d, int(z)),
+                lonlat(d.getZoneRefinedWGS84Vertices(int(z), 0)),
+                atol=1e-9,
+            )
+            self.assertEqual(
+                set(direct._edge_neighbours(d, int(z))),
+                {int(n) for n in d.getZoneNeighbors(int(z))},
+            )
+            self.assertEqual(direct._zone_level(d, int(z)), d.getZoneLevel(int(z)))
+        centroids = direct._centroids(d, zones)
+        np.testing.assert_array_equal(
+            direct._points_to_zones(d, self.res, centroids[:, 0], centroids[:, 1]),
+            zones,
+        )
+        parent = int(zones[0])
+        self.assertEqual(
+            direct._sub_zones(d, parent, 2).tolist(),
+            [int(z) for z in d.getSubZones(parent, 2)],
+        )
+        self.assertEqual(
+            direct._first_sub_zone(d, parent, 2), int(d.getFirstSubZone(parent, 2))
+        )
+
     def test_resolution_floor_helper(self):
         ancestor = self.centre._cell_at(174.7, -41.3, self.res - 3)
         result = VectorIndexer._enforce_resolution_floor(
