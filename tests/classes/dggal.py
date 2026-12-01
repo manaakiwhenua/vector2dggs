@@ -1,4 +1,3 @@
-import pathlib
 from unittest import TestCase
 
 import geopandas as gpd
@@ -354,35 +353,84 @@ class HexGridScenarios(DGGALGridScenarios):
     def test_neighbours_are_at_most_six(self):
         self.assertEqual(self.dggrs.getMaxNeighbors(), 6)
 
-    def test_compaction_round_trips_and_respects_the_floor(self):
-        import tempfile
 
-        import click
+class HexTreeScenarios(HexGridScenarios):
+    """Compaction by the tree of primary parents, COMPACTION_STEP levels at
+    a time: lossless under primary-children expansion, holes kept, no
+    overlap, the same per partition as whole."""
 
-        from vector2dggs import commands
+    def test_children_area_and_max_res_follow_the_grid(self):
+        # children are primary descendants, fewer than DGGAL's sub-zones
+        cell = self.centre._cell_at(174.7, -41.3, self.res - 2)
+        kids = self.centre.children_at_res(cell, self.res - 1)
+        self.assertEqual(
+            set(kids),
+            {
+                int(s)
+                for s in self.dggrs.getSubZones(cell, 1)
+                if int(self.dggrs.getZonePrimaryParent(s)) == cell
+            },
+        )
+        self.assertEqual(
+            len(self.centre.children_at_res(cell, self.res)),
+            sum(len(self.centre.children_at_res(k, self.res)) for k in kids),
+        )
+        self.assertEqual(self.centre.children_at_res(cell, self.res - 2), [cell])
+        surface = 4 * np.pi * 6_371_007.180918**2
+        self.assertAlmostEqual(
+            self.centre.cell_area_m2(self.res),
+            surface / self.dggrs.countZones(self.res),
+            delta=self.centre.cell_area_m2(self.res) * 1e-9,
+        )
+        self.assertEqual(self.centre.max_res, self.dggrs.getMaxDGGRSZoneLevel())
 
-        self.assertFalse(self.centre.SUPPORTS_COMPACTION)
-        with self.assertRaises(NotImplementedError):
-            self.centre.compaction(pd.DataFrame(), self.res, [], "c", "id", 0)
-        # rejected by the CLI before any output exists
-        with tempfile.TemporaryDirectory() as tmp:
-            out = f"{tmp}/out"
-            with self.assertRaisesRegex(click.BadParameter, "--compact is not"):
-                getattr(commands, self.DGGS)(
-                    ["tests/data/se-island.gpkg", out, "-r", "5", "-co"],
-                    standalone_mode=False,
+    def test_compaction_follows_the_primary_parent_tree(self):
+        step = self.centre.COMPACTION_STEP
+        parent_res = self.res - 2 * step
+        cells = self.centre._polyfill_polygon(REGION, self.res)
+        hole = cells[len(cells) // 2]
+        with_hole = np.array([c for c in cells if c != hole], dtype="uint64")
+        df = pd.DataFrame(
+            {"id": 1, "attr": range(len(with_hole)), "c": with_hole}
+        ).set_index("c")
+        out = self.centre.compaction(
+            df, self.res, ["id", "attr"], "c", "id", parent_res
+        )
+        self.assertEqual(out.reset_index().duplicated(["c", "id"]).sum(), 0)
+        levels = {self.centre.get_resolution(int(c)) for c in out.index}
+        self.assertTrue(all((self.res - lv) % step == 0 for lv in levels))
+        self.assertIn(parent_res, levels)
+        expanded = {
+            int(x)
+            for c in out.index
+            for x in self.centre.children_at_res(int(c), self.res)
+        }
+        self.assertEqual(expanded, set(with_hole.tolist()))
+        self.assertNotIn(hole, expanded)
+        self.assertLess(len(out) * 2, len(with_hole))
+        # a tree: no output cell is a primary descendant of another
+        zones = {int(c) for c in out.index}
+        for z in zones:
+            for depth in range(step, self.res - parent_res + 1, step):
+                self.assertTrue(
+                    zones.isdisjoint(self.centre._primary_descendants(z, depth))
                 )
-            self.assertFalse(pathlib.Path(out).exists())
+        # the same zones whether compacted whole or partition by partition
+        parts = self.centre._ancestors(with_hole, parent_res)
+        per_partition: set[int] = set()
+        for part in np.unique(parts):
+            per_partition |= self.centre._tree_compact(
+                with_hole[parts == part], parent_res
+            )
+        self.assertEqual(per_partition, zones)
+        self.assertEqual(self.centre.COMPACTION_EXPANSION, "primary-children")
 
-    def test_resolution_floor_helper(self):
-        self.skipTest("only compaction uses the resolution floor")
 
-
-class TestISEA7HGrid(HexGridScenarios, TestCase):
+class TestISEA7HGrid(HexTreeScenarios, TestCase):
     DGGS = "isea7h"
 
 
-class TestISEA7HZ7Grid(HexGridScenarios, TestCase):
+class TestISEA7HZ7Grid(HexTreeScenarios, TestCase):
     DGGS = "isea7h_z7"
 
     def test_identifiers_exceed_int64(self):
@@ -394,8 +442,14 @@ class TestISEA7HZ7Grid(HexGridScenarios, TestCase):
         self.assertEqual(self.centre._zone(text), cell)
 
 
-class TestISEA3HGrid(HexGridScenarios, TestCase):
+class TestISEA3HGrid(HexTreeScenarios, TestCase):
     DGGS = "isea3h"
+
+    def test_step_is_two_and_an_odd_gap_stops_short(self):
+        self.assertEqual(self.centre.COMPACTION_STEP, 2)
+        cells = self.centre._polyfill_polygon(REGION, self.res)
+        out = self.centre._tree_compact(cells, self.res - 3)
+        self.assertEqual(min(self.centre.get_resolution(c) for c in out), self.res - 2)
 
 
 class TestGNOSISGrid(DGGALGridScenarios, TestCase):

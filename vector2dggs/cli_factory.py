@@ -21,6 +21,7 @@ def make_dggs_command(
     modes: tuple[str, ...] = const.CONTAINMENT_MODES,
     grid_default: str | None = None,
     res_note: str = "",
+    parent_res_note: str = "",
 ) -> click.Command:
     res_range = click.IntRange(min_res, max_res)
 
@@ -74,7 +75,7 @@ def make_dggs_command(
         "--parent_res",
         required=False,
         type=res_range,
-        help=f"{display_name} parent resolution for the output partition. Defaults to resolution - 6{res_note}",
+        help=f"{display_name} parent resolution for the output partition. Defaults to resolution - 6{res_note}{parent_res_note}",
     )
     @click.option(
         "-id",

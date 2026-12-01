@@ -95,6 +95,20 @@ class TestDatasetMetadata(TestRunthrough):
                     self.assertEqual(cell["dggs"], dggs)
                     self.assertEqual(cell["resolution"], str(RES[dggs]))
 
+    def test_compaction_names_its_expansion_rule(self):
+        installed = list(_installed())
+        for dggs, rule in (("h3", "children"), ("isea7h", "primary-children")):
+            step = 1
+            if dggs not in installed:
+                continue
+            with self.subTest(dggs=dggs):
+                files = self._run(dggs, self.output_path / dggs, ("-co",))
+                meta, _ = _metadata(files[0])
+                self.assertTrue(meta["compact"])
+                self.assertEqual(meta["compaction"], {"expansion": rule, "step": step})
+                files = self._run(dggs, self.output_path / f"{dggs}-plain")
+                self.assertIsNone(_metadata(files[0])[0]["compaction"])
+
     def test_rhp_codespace_follows_the_grid(self):
         skip_unless_backend("rhp")
         (ogc,) = self._run("rhp", self.output_path / "ogc")

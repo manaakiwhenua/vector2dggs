@@ -425,7 +425,6 @@ class TestGNOSIS(RunthroughScenarios, TestRunthrough):
 class TestISEA7H(RunthroughScenarios, TestRunthrough):
     DGGS = "isea7h"
     COMMAND = staticmethod(isea7h)
-    COMPACTS = False
     POLYGON_RES = "9"
     LINE_RES = "11"
     WITHIN_RES = "13"
@@ -434,7 +433,6 @@ class TestISEA7H(RunthroughScenarios, TestRunthrough):
 class TestISEA3H(RunthroughScenarios, TestRunthrough):
     DGGS = "isea3h"
     COMMAND = staticmethod(isea3h)
-    COMPACTS = False
     POLYGON_RES = "16"
     LINE_RES = "19"
     WITHIN_RES = "22"

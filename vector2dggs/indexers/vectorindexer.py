@@ -98,6 +98,15 @@ class VectorIndexer(ABC, Generic[CellId]):
     # False: common.check_compaction rejects -co for this backend.
     SUPPORTS_COMPACTION: bool = True
 
+    # How a compacted cell expands, written to the output metadata:
+    # "children" (every child at each finer level) or "primary-children"
+    # (the hexagonal grids' tree, one primary parent per cell).
+    COMPACTION_EXPANSION: str = "children"
+
+    # Levels merged per compaction step; the coarsest compacted cell is
+    # the finest level reachable from the resolution in whole steps.
+    COMPACTION_STEP: int = 1
+
     # Distribution names of the libraries this backend indexes with, for the
     # output's dataset metadata.
     LIBRARIES: tuple[str, ...] = ()

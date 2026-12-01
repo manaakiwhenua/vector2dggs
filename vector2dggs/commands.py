@@ -9,6 +9,12 @@ from typing import Any
 import vector2dggs.constants as const
 from vector2dggs.cli_factory import make_dggs_command
 
+# 3H compacts two levels at a time, so an odd gap stops one level short
+_THREE_H: dict[str, Any] = {
+    "int_cells": True,
+    "parent_res_note": ". --compact merges two levels at a time, so with an odd gap to --resolution the coarsest compacted cell is one level finer than this",
+}
+
 _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     ("h3", "H3", const.MIN_H3, const.MAX_H3, {"int_cells": True}),
     (
@@ -53,9 +59,9 @@ _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     ("isea7h_z7", "ISEA7H_Z7", 0, const.MAX_ISEA7H_Z7, {"int_cells": True}),
     ("ivea7h_z7", "IVEA7H_Z7", 0, const.MAX_IVEA7H_Z7, {"int_cells": True}),
     ("rtea7h_z7", "RTEA7H_Z7", 0, const.MAX_RTEA7H_Z7, {"int_cells": True}),
-    ("isea3h", "ISEA3H", 0, const.MAX_ISEA3H, {"int_cells": True}),
-    ("ivea3h", "IVEA3H", 0, const.MAX_IVEA3H, {"int_cells": True}),
-    ("rtea3h", "RTEA3H", 0, const.MAX_RTEA3H, {"int_cells": True}),
+    ("isea3h", "ISEA3H", 0, const.MAX_ISEA3H, _THREE_H),
+    ("ivea3h", "IVEA3H", 0, const.MAX_IVEA3H, _THREE_H),
+    ("rtea3h", "RTEA3H", 0, const.MAX_RTEA3H, _THREE_H),
 )
 
 (
