@@ -1,3 +1,4 @@
+import math
 from collections.abc import Iterable, Sequence
 from functools import cache
 from typing import Any, cast
@@ -23,6 +24,119 @@ _NULL_ZONE = 2**64 - 1
 def _dggrs(class_name: str) -> Any:
     """One grid object per process: cffi handles neither pickle nor fork."""
     return getattr(dggal, class_name)()
+
+
+# -- direct C calls ----------------------------------------------------------
+# The wrapper builds a Python object per zone, point and vertex, and never
+# releases the arrays the library hands back. These call the same C
+# functions through the wrapper's own cffi handles (dggal.lib / dggal.ffi,
+# an undocumented surface, so dggal is pinned and tests/classes/dggal.py
+# checks every helper against the wrapper) into buffers viewed as numpy.
+# Angles are radians at the C level; the helpers take and give degrees.
+
+_ffi, _lib = dggal.ffi, dggal.lib
+_RAD, _DEG = math.pi / 180, 180 / math.pi
+_ARRAY_OFFSET = _lib.class_Array.offset
+_POINT_BYTES = _ffi.sizeof("eC_GeoPoint")
+
+
+def _array_members(instance: Any) -> Any:
+    return _ffi.cast(
+        "struct class_members_Array *", _ffi.cast("char *", instance) + _ARRAY_OFFSET
+    )
+
+
+def _take_zones(instance: Any) -> np.ndarray:
+    """Copy a library-owned zone Array out as uint64, then release it."""
+    if instance == _ffi.NULL:
+        return np.empty(0, dtype=np.uint64)
+    m = _array_members(instance)
+    zones = np.frombuffer(_ffi.buffer(m.array, m.count * 8), dtype=np.uint64).copy()
+    _lib.Instance_delete(instance)
+    return zones
+
+
+def _take_points(instance: Any) -> np.ndarray:
+    """Copy a library-owned GeoPoint Array out as (lon, lat) degrees."""
+    if instance == _ffi.NULL:
+        return np.empty((0, 2))
+    m = _array_members(instance)
+    pts = np.frombuffer(
+        _ffi.buffer(m.array, m.count * _POINT_BYTES), dtype=np.float64
+    ).reshape(-1, 2)
+    out = pts[:, ::-1] * _DEG
+    _lib.Instance_delete(instance)
+    return out
+
+
+def _list_zones(
+    dggrs: Any, level: int, bounds: tuple[float, float, float, float]
+) -> np.ndarray:
+    minx, miny, maxx, maxy = bounds
+    extent = _ffi.new(
+        "eC_GeoExtent *",
+        {
+            "ll": {"lat": miny * _RAD, "lon": minx * _RAD},
+            "ur": {"lat": maxy * _RAD, "lon": maxx * _RAD},
+        },
+    )
+    return _take_zones(_lib.DGGRS_listZones(dggrs.impl, level, extent))
+
+
+def _sub_zones(dggrs: Any, zone: int, depth: int) -> np.ndarray:
+    return _take_zones(_lib.DGGRS_getSubZones(dggrs.impl, zone, depth))
+
+
+def _zone_level(dggrs: Any, zone: int) -> int:
+    return int(_lib.DGGRS_getZoneLevel(dggrs.impl, zone))
+
+
+def _first_sub_zone(dggrs: Any, zone: int, depth: int) -> int:
+    return int(_lib.DGGRS_getFirstSubZone(dggrs.impl, zone, depth))
+
+
+def _centroids(dggrs: Any, zones: np.ndarray) -> np.ndarray:
+    n = len(zones)
+    buf = _ffi.new("eC_GeoPoint[]", max(n, 1))
+    impl, fn = dggrs.impl, _lib.DGGRS_getZoneWGS84Centroid
+    for i, z in enumerate(zones.tolist()):
+        fn(impl, z, buf + i)
+    pts = np.frombuffer(_ffi.buffer(buf, n * _POINT_BYTES), dtype=np.float64)
+    return pts.reshape(-1, 2)[:, ::-1] * _DEG
+
+
+def _corners(dggrs: Any, zones: np.ndarray) -> list[np.ndarray]:
+    """Each zone's corner vertices as (lon, lat) degrees; at most six."""
+    n = len(zones)
+    buf = _ffi.new("eC_GeoPoint[]", max(6 * n, 1))
+    impl, fn = dggrs.impl, _lib.DGGRS_getZoneWGS84Vertices
+    counts = [fn(impl, z, buf + 6 * i) for i, z in enumerate(zones.tolist())]
+    pts = np.frombuffer(_ffi.buffer(buf, 6 * n * _POINT_BYTES), dtype=np.float64)
+    pts = pts.reshape(n, 6, 2)[:, :, ::-1] * _DEG
+    return [pts[i, :c] for i, c in enumerate(counts)]
+
+
+def _refined_outline(dggrs: Any, zone: int) -> np.ndarray:
+    return _take_points(_lib.DGGRS_getZoneRefinedWGS84Vertices(dggrs.impl, zone, 0))
+
+
+def _points_to_zones(
+    dggrs: Any, level: int, lons: np.ndarray, lats: np.ndarray
+) -> np.ndarray:
+    pt = _ffi.new("eC_GeoPoint *")
+    impl, fn = dggrs.impl, _lib.DGGRS_getZoneFromWGS84Centroid
+    out = np.empty(len(lons), dtype=np.uint64)
+    for i, (lon, lat) in enumerate(zip(lons.tolist(), lats.tolist(), strict=True)):
+        pt.lat = lat * _RAD
+        pt.lon = lon * _RAD
+        out[i] = fn(impl, level, pt)
+    return out
+
+
+def _edge_neighbours(dggrs: Any, zone: int) -> list[int]:
+    buf = _ffi.new("eC_DGGRSZone[6]")
+    n = _lib.DGGRS_getZoneNeighbors(dggrs.impl, zone, buf, _ffi.NULL)
+    return [int(buf[i]) for i in range(n)]
 
 
 class DGGALVectorIndexer(VectorIndexer[str | int]):
@@ -76,10 +190,12 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
 
     # -- points, neighbours, outlines --------------------------------------
 
+    def _zones(self, cells: Iterable[str | int]) -> np.ndarray:
+        return np.fromiter((self._zone(c) for c in cells), dtype=np.uint64)
+
     def _cell_at(self, lon: float, lat: float, resolution: int) -> int:
-        return int(
-            self.dggrs.getZoneFromWGS84Centroid(resolution, dggal.GeoPoint(lat, lon))
-        )
+        d = self.dggrs
+        return int(_points_to_zones(d, resolution, np.array([lon]), np.array([lat]))[0])
 
     def _neighbours(self, cell: str | int) -> list[int]:
         """
@@ -89,30 +205,19 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
         """
         d = self.dggrs
         zone = self._zone(cell)
-        ring = {int(n) for n in d.getZoneNeighbors(zone)}
-        second = {int(n) for z in ring for n in d.getZoneNeighbors(z)}
+        ring = set(_edge_neighbours(d, zone))
+        second = {n for z in ring for n in _edge_neighbours(d, z)}
         return list((ring | second) - {zone})
 
     def _centroids(self, cells: Iterable[str | int]) -> np.ndarray:
-        d = self.dggrs
-        points = [d.getZoneWGS84Centroid(self._zone(c)) for c in cells]
-        return np.array([(float(p.lon), float(p.lat)) for p in points], dtype=float)
+        return _centroids(self.dggrs, self._zones(cells))
 
     def _rings(self, cells: Iterable[str | int], refined: bool) -> list[np.ndarray]:
         d = self.dggrs
-        return [
-            np.array(
-                [
-                    (float(p.lon), float(p.lat))
-                    for p in (
-                        d.getZoneRefinedWGS84Vertices(z, 0)
-                        if refined
-                        else d.getZoneWGS84Vertices(z)
-                    )
-                ]
-            )
-            for z in (self._zone(c) for c in cells)
-        ]
+        zones = self._zones(cells)
+        if refined:
+            return [_refined_outline(d, z) for z in zones.tolist()]
+        return _corners(d, zones)
 
     def cell_to_point(self, cell: str | int) -> Point:
         lon, lat = self._centroids([cell])[0]
@@ -153,22 +258,24 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
 
     # -- filling -----------------------------------------------------------
 
-    def _bbox_zones(self, geom: Polygon | LineString, resolution: int) -> list[int]:
+    def _bbox_zones(self, geom: Polygon | LineString, resolution: int) -> np.ndarray:
         minx, miny, maxx, maxy = geom.bounds
-        extent = dggal.GeoExtent(
-            ll=dggal.GeoPoint(max(miny, -90.0), max(minx, -180.0)),
-            ur=dggal.GeoPoint(min(maxy, 90.0), min(maxx, 180.0)),
+        bounds = (
+            max(minx, -180.0),
+            max(miny, -90.0),
+            min(maxx, 180.0),
+            min(maxy, 90.0),
         )
-        return [int(z) for z in self.dggrs.listZones(resolution, extent)]
+        return _list_zones(self.dggrs, resolution, bounds)
 
     def _centre_fill(self, geom: Polygon, resolution: int) -> list[int]:
         zones = self._bbox_zones(geom, resolution)
-        if not zones:
+        if not len(zones):
             return []
-        centroids = self._centroids(zones)
+        centroids = _centroids(self.dggrs, zones)
         shapely.prepare(geom)
         inside = shapely.contains_xy(geom, centroids[:, 0], centroids[:, 1])
-        return [z for z, hit in zip(zones, inside, strict=True) if hit]
+        return cast(list[int], zones[inside].tolist())
 
     def _polyfill_polygon(self, geom: Polygon, resolution: int) -> list[int]:
         # A cell meeting the polygon either holds its centre inside it or is
@@ -213,26 +320,28 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
 
     # -- hierarchy ---------------------------------------------------------
 
-    def _ancestor(self, zone: int, parent_res: int) -> int:
+    def _ancestors(self, zones: np.ndarray, parent_res: int) -> np.ndarray:
         # a nested zone's ancestor holds its centroid: one point lookup,
         # rather than a walk up the parent chain
         d = self.dggrs
-        return int(d.getZoneFromWGS84Centroid(parent_res, d.getZoneWGS84Centroid(zone)))
+        centroids = _centroids(d, zones)
+        return _points_to_zones(d, parent_res, centroids[:, 0], centroids[:, 1])
 
     def secondary_index(self, df: pd.DataFrame, parent_res: int) -> pd.DataFrame:
-        parents = {z: self._ancestor(int(z), parent_res) for z in df.index.unique()}
+        zones = self._zones(df.index.unique())
+        parents = pd.Series(self._ancestors(zones, parent_res), index=zones)
         df[f"{self.dggs}_{parent_res:02}"] = df.index.map(parents).astype("uint64")
         return df
 
     def get_resolution(self, cell: str | int) -> int:
-        return int(self.dggrs.getZoneLevel(self._zone(cell)))
+        return _zone_level(self.dggrs, self._zone(cell))
 
     def children_at_res(self, cell: str | int, target_res: int) -> list[int]:
         zone = self._zone(cell)
         depth = target_res - self.get_resolution(zone)
         if depth <= 0:
             return [zone]
-        return [int(z) for z in self.dggrs.getSubZones(zone, depth)]
+        return cast(list[int], _sub_zones(self.dggrs, zone, depth).tolist())
 
     def compaction(
         self,
@@ -257,7 +366,7 @@ class DGGALVectorIndexer(VectorIndexer[str | int]):
         def _child(cell: str | int, target: int) -> int:
             # one representative, without listing every descendant
             zone = self._zone(cell)
-            return int(d.getFirstSubZone(zone, target - self.get_resolution(zone)))
+            return _first_sub_zone(d, zone, target - _zone_level(d, zone))
 
         return self.compaction_common(
             df,
