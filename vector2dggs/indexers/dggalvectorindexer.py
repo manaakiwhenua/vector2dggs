@@ -317,3 +317,13 @@ class HEALPixNUNIQVectorIndexer(DGGALVectorIndexer):
     """HEALPix with NUNIQ identifiers: the same zones as HEALPix, named differently."""
 
     DGGRS_CLASS = "HEALPix_NUNIQ"
+
+
+class GNOSISGlobalGridVectorIndexer(DGGALVectorIndexer):
+    """
+    OGC API - DGGS's reference grid: longitude/latitude-aligned rectangles,
+    nested, four children except three for the zone touching a pole. Not
+    equal-area (cells grow towards the poles), so cell_area_m2 is the mean.
+    """
+
+    DGGRS_CLASS = "GNOSISGlobalGrid"

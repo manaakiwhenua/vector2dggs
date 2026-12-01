@@ -12,8 +12,17 @@ from vector2dggs.indexerfactory import indexer_instance
 
 from .base import TestRunthrough, skip_unless_backend
 
-BACKENDS = ("h3", "rhp", "s2", "a5", "geohash", "isea9r", "healpix")
-RES = {"h3": 8, "s2": 13, "a5": 15, "rhp": 8, "geohash": 6, "isea9r": 8, "healpix": 13}
+BACKENDS = ("h3", "rhp", "s2", "a5", "geohash", "isea9r", "healpix", "gnosis")
+RES = {
+    "h3": 8,
+    "s2": 13,
+    "a5": 15,
+    "rhp": 8,
+    "geohash": 6,
+    "isea9r": 8,
+    "healpix": 13,
+    "gnosis": 13,
+}
 
 
 def _features_3d() -> gpd.GeoDataFrame:

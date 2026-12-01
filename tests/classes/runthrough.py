@@ -4,7 +4,17 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 import vector2dggs.constants as const
-from vector2dggs.commands import a5, geohash, h3, healpix, isea4r, isea9r, rhp, s2
+from vector2dggs.commands import (
+    a5,
+    geohash,
+    gnosis,
+    h3,
+    healpix,
+    isea4r,
+    isea9r,
+    rhp,
+    s2,
+)
 from vector2dggs.indexerfactory import indexer_instance
 
 from ..data.datapaths import (
@@ -388,6 +398,14 @@ class TestHEALPix(RunthroughScenarios, TestRunthrough):
 class TestISEA4R(RunthroughScenarios, TestRunthrough):
     DGGS = "isea4r"
     COMMAND = staticmethod(isea4r)
+    POLYGON_RES = "13"
+    LINE_RES = "15"
+    WITHIN_RES = "17"
+
+
+class TestGNOSIS(RunthroughScenarios, TestRunthrough):
+    DGGS = "gnosis"
+    COMMAND = staticmethod(gnosis)
     POLYGON_RES = "13"
     LINE_RES = "15"
     WITHIN_RES = "17"

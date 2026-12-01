@@ -142,6 +142,7 @@ class TestUnwrappedLongitudes(TestCase):
         "geohash": 5,
         "isea9r": 7,
         "healpix": 12,
+        "gnosis": 12,
     }
 
     def _backends(self):

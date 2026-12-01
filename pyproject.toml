@@ -94,6 +94,7 @@ ivea9r = ["dggal"]
 rtea9r = ["dggal"]
 healpix = ["dggal"]
 healpix_nuniq = ["dggal"]
+gnosis = ["dggal"]
 postgres = ["psycopg2-binary"]
 # Convenience extras
 dggal = ["dggal"]

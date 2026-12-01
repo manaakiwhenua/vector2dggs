@@ -21,6 +21,10 @@ INDEXER_LOOKUP: dict[str, tuple[str, str]] = {
         "vector2dggs.indexers.dggalvectorindexer",
         "HEALPixNUNIQVectorIndexer",
     ),
+    "gnosis": (
+        "vector2dggs.indexers.dggalvectorindexer",
+        "GNOSISGlobalGridVectorIndexer",
+    ),
 }
 
 

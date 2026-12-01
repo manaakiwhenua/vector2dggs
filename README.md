@@ -12,7 +12,7 @@ Currently this tool supports the following DGGSs:
 - [rHEALPix](https://datastore.landcareresearch.co.nz/dataset/rhealpix-discrete-global-grid-system) (the [OGC-registered grid](https://www.opengis.net/def/dggrs/OGC/1.0/rHEALPix) by default; see `--grid`)
 - [S2](https://s2geometry.io/)
 - [A5](https://a5geo.org/)
-- Via [DGGAL](https://dggal.org): ISEA4R, IVEA4R, RTEA4R, ISEA9R, IVEA9R, RTEA9R, HEALPix and HEALPix (NUNIQ identifiers)
+- Via [DGGAL](https://dggal.org): ISEA4R, IVEA4R, RTEA4R, ISEA9R, IVEA9R, RTEA9R, HEALPix and HEALPix (NUNIQ identifiers), and the GNOSIS Global Grid
 
 ... and the following geocode systems:
 
@@ -43,7 +43,7 @@ The `a5` extra uses the [A5 v1 index](https://a5geo.org/blog/2026/10/14/a5-v1) (
 
 ## Usage
 
-All commands (`h3`, `rhp`, `s2`, `a5`, `geohash`, and the DGGAL grids `isea4r`, `ivea4r`, `rtea4r`, `isea9r`, `ivea9r`, `rtea9r`, `healpix`, `healpix_nuniq`) share the same interface:
+All commands (`h3`, `rhp`, `s2`, `a5`, `geohash`, and the DGGAL grids `isea4r`, `ivea4r`, `rtea4r`, `isea9r`, `ivea9r`, `rtea9r`, `healpix`, `healpix_nuniq`, `gnosis`) share the same interface:
 
 ```bash
 vector2dggs <dggs> [OPTIONS] VECTOR_INPUT OUTPUT_DIRECTORY
