@@ -261,10 +261,14 @@ with contextlib.suppress(ImportError):
     from .classes.runthrough import TestRHP as TestRHP
     from .classes.runthrough import TestS2 as TestS2
 with contextlib.suppress(ImportError):
+    from .classes.runthrough import TestGNOSIS as TestGNOSIS
     from .classes.runthrough import TestHEALPix as TestHEALPix
     from .classes.runthrough import TestISEA4R as TestISEA4R
     from .classes.runthrough import TestISEA9R as TestISEA9R
 with contextlib.suppress(ImportError):
+    from .classes.containment_mode import (
+        TestGNOSISContainmentMode as TestGNOSISContainmentMode,
+    )
     from .classes.containment_mode import (
         TestHEALPixContainmentMode as TestHEALPixContainmentMode,
     )
@@ -272,6 +276,7 @@ with contextlib.suppress(ImportError):
         TestISEA9RContainmentMode as TestISEA9RContainmentMode,
     )
 with contextlib.suppress(ImportError):
+    from .classes.dggal import TestGNOSISGrid as TestGNOSISGrid
     from .classes.dggal import TestHEALPixGrid as TestHEALPixGrid
     from .classes.dggal import TestISEA4RGrid as TestISEA4RGrid
     from .classes.dggal import TestISEA9RGrid as TestISEA9RGrid

@@ -1,6 +1,7 @@
 from unittest import TestCase
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import shapely
 from shapely.geometry import LineString, Polygon, box
@@ -16,7 +17,7 @@ REGION = Polygon(
     [box(174.72, -41.30, 174.78, -41.25).exterior.coords],
 )
 LINE = LineString([(174.55, -41.45), (174.70, -41.20), (174.95, -41.35)])
-RES = {"isea9r": 9, "healpix": 14, "isea4r": 14}
+RES = {"isea9r": 9, "healpix": 14, "isea4r": 14, "gnosis": 13}
 
 
 class DGGALGridScenarios:
@@ -103,13 +104,19 @@ class DGGALGridScenarios:
 
     def test_children_area_and_max_res_follow_the_grid(self):
         cell = self.centre._cell_at(174.7, -41.3, self.res - 2)
-        ratio = self.dggrs.getRefinementRatio()
-        self.assertEqual(len(self.centre.children_at_res(cell, self.res)), ratio**2)
+        # against the library's own count: GNOSIS gives a pole-touching zone
+        # three children, not four
+        self.assertEqual(
+            len(self.centre.children_at_res(cell, self.res)),
+            self.dggrs.countSubZones(cell, 2),
+        )
         self.assertEqual(self.centre.children_at_res(cell, self.res - 2), [cell])
+        # the mean cell area; exact for the equal-area grids
+        surface = 4 * np.pi * 6_371_007.180918**2
         self.assertAlmostEqual(
             self.centre.cell_area_m2(self.res),
-            float(self.dggrs.getZoneArea(self.centre._cell_at(174.7, -41.3, self.res))),
-            delta=self.centre.cell_area_m2(self.res) * 1e-6,
+            surface / self.dggrs.countZones(self.res),
+            delta=self.centre.cell_area_m2(self.res) * 1e-9,
         )
         self.assertEqual(self.centre.max_res, self.dggrs.getMaxDGGRSZoneLevel())
 
@@ -172,3 +179,14 @@ class TestHEALPixGrid(DGGALGridScenarios, TestCase):
 
 class TestISEA4RGrid(DGGALGridScenarios, TestCase):
     DGGS = "isea4r"
+
+
+class TestGNOSISGrid(DGGALGridScenarios, TestCase):
+    DGGS = "gnosis"
+
+    def test_pole_zone_is_a_valid_polygon_and_children_vary(self):
+        pole = self.centre._cell_at(0.0, 89.9, 3)
+        self.assertTrue(self.centre.cell_to_polygon(pole).is_valid)
+        self.assertEqual(len(self.centre.children_at_res(pole, 4)), 3)
+        equator = self.centre._cell_at(0.0, 0.0, 3)
+        self.assertEqual(len(self.centre.children_at_res(equator, 4)), 4)

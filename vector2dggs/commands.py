@@ -47,6 +47,7 @@ _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     ("rtea9r", "RTEA9R", 0, const.MAX_RTEA9R, {"int_cells": True}),
     ("healpix", "HEALPix", 0, const.MAX_HEALPIX, {"int_cells": True}),
     ("healpix_nuniq", "HEALPix NUNIQ", 0, const.MAX_HEALPIX_NUNIQ, {"int_cells": True}),
+    ("gnosis", "GNOSIS Global Grid", 0, const.MAX_GNOSIS, {"int_cells": True}),
 )
 
 (
@@ -63,6 +64,7 @@ _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     rtea9r,
     healpix,
     healpix_nuniq,
+    gnosis,
 ) = (
     make_dggs_command(key, key, display, min_res, max_res, **options)
     for key, display, min_res, max_res, options in _SPECS
@@ -82,4 +84,5 @@ COMMANDS = (
     rtea9r,
     healpix,
     healpix_nuniq,
+    gnosis,
 )

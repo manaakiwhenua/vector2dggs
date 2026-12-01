@@ -8,7 +8,16 @@ from vector2dggs.indexerfactory import indexer_instance
 
 from .base import skip_unless_backend
 
-RES = {"h3": 8, "s2": 13, "a5": 17, "rhp": 8, "geohash": 6, "isea9r": 8, "healpix": 13}
+RES = {
+    "h3": 8,
+    "s2": 13,
+    "a5": 17,
+    "rhp": 8,
+    "geohash": 6,
+    "isea9r": 8,
+    "healpix": 13,
+    "gnosis": 13,
+}
 # fine enough that multiple cell centres fall inside the test hole
 HOLE_RES = {
     "h3": 10,
@@ -18,6 +27,7 @@ HOLE_RES = {
     "geohash": 7,
     "isea9r": 10,
     "healpix": 15,
+    "gnosis": 15,
 }
 
 
