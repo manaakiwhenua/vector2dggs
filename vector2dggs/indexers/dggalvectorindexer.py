@@ -1,6 +1,6 @@
 import math
 from collections.abc import Iterable, Sequence
-from functools import cache
+from functools import cache, lru_cache
 from typing import Any, cast
 
 import dggal
@@ -142,6 +142,21 @@ def _edge_neighbours(dggrs: Any, zone: int) -> list[int]:
 def _primary_parents(dggrs: Any, zones: np.ndarray) -> np.ndarray:
     impl, fn = dggrs.impl, _lib.DGGRS_getZonePrimaryParent
     return np.fromiter((fn(impl, z) for z in zones.tolist()), np.uint64, len(zones))
+
+
+@lru_cache(maxsize=1 << 17)
+def _primary_children(class_name: str, zone: int) -> tuple[int, ...]:
+    """The sub-zones whose primary parent is this zone: 7 on 7H (6 for a
+    pentagon), 1 to 7 on 3H. Bounded: siblings share a parent, so a small
+    cache serves a feature's compaction; unbounded it would grow with
+    every parent a run touches."""
+    d = _dggrs(class_name)
+    subs = _sub_zones(d, zone, 1)
+    return tuple(subs[_primary_parents(d, subs) == np.uint64(zone)].tolist())
+
+
+def _centroid_child(dggrs: Any, zone: int) -> int:
+    return int(_lib.DGGRS_getZoneCentroidChild(dggrs.impl, zone))
 
 
 class DGGALVectorIndexer(VectorIndexer[str | int]):
@@ -485,11 +500,17 @@ def _nuniq_to_hierarchical(uniq: np.ndarray) -> np.ndarray:
 class DGGALHexVectorIndexer(DGGALVectorIndexer):
     """
     The hexagonal grids: ISEA/IVEA/RTEA 7H, their Z7 variants, and 3H. A
-    zone has several parents; partitioning uses DGGAL's primary parent. No
-    compaction.
+    zone has several parents; the tree of primary parents (what Z7 digits
+    spell) is used for partitioning, compaction and expansion, as H3 does.
+    DGGAL's own sub-zones (the 13 touching a 7H zone) are not used: that
+    rule overlaps itself and cannot compact within a partition.
     """
 
-    SUPPORTS_COMPACTION = False
+    COMPACTION_EXPANSION = "primary-children"
+    # levels merged per compaction step: 1 on 7H; 2 on 3H, whose primary
+    # grandchildren are always a full set (7 or 13) where a third of zones
+    # have a single primary child
+    COMPACTION_STEP = 1
 
     def _neighbours(self, cell: str | int) -> list[int]:
         # all of a hexagon's neighbours share an edge with it
@@ -505,6 +526,46 @@ class DGGALHexVectorIndexer(DGGALVectorIndexer):
             out[pending] = _primary_parents(d, unique)[inverse]
         return out
 
+    def _primary_children(self, zone: int) -> tuple[int, ...]:
+        return _primary_children(self.DGGRS_CLASS, zone)
+
+    def children_at_res(self, cell: str | int, target_res: int) -> list[int]:
+        zone = self._zone(cell)
+        depth = target_res - self.get_resolution(zone)
+        if depth <= 0:
+            return [zone]
+        return self._primary_descendants(zone, depth)
+
+    def _primary_descendants(self, zone: int, depth: int) -> list[int]:
+        frontier = [zone]
+        for _ in range(depth):
+            frontier = [c for z in frontier for c in self._primary_children(z)]
+        return frontier
+
+    def _tree_compact(self, cells: Iterable[str | int], parent_res: int) -> set[int]:
+        """An ancestor COMPACTION_STEP levels up replaces its primary
+        descendants once all are present, repeated down to parent_res."""
+        d = self.dggrs
+        step = self.COMPACTION_STEP
+        zones = self._zones(cells)
+        ids = zones.tolist()
+        levels = dict(zip(ids, (_zone_level(d, z) for z in ids), strict=True))
+        current = set(levels)
+        level = max(levels.values(), default=parent_res)
+        while level - step >= parent_res:
+            at = {z for z in current if levels[z] == level}
+            ancestors = np.fromiter(at, np.uint64, len(at))
+            for _ in range(step):
+                ancestors = _primary_parents(d, np.unique(ancestors))
+            for a in set(ancestors.tolist()):
+                kids = self._primary_descendants(a, step)
+                if at.issuperset(kids):
+                    current.difference_update(kids)
+                    current.add(a)
+                    levels[a] = level - step
+            level -= step
+        return current
+
     def compaction(
         self,
         df: pd.DataFrame,
@@ -514,7 +575,27 @@ class DGGALHexVectorIndexer(DGGALVectorIndexer):
         id_field: str | Sequence[str],
         parent_res: int,
     ) -> pd.DataFrame:
-        raise NotImplementedError(f"'{self.dggs}' has no compaction rule yet")
+        d = self.dggrs
+
+        def _child(cell: str | int, target: int) -> int:
+            # the centroid child is always a primary child
+            zone = self._zone(cell)
+            for _ in range(target - _zone_level(d, zone)):
+                zone = _centroid_child(d, zone)
+            return zone
+
+        return self.compaction_common(
+            df,
+            res,
+            id_field,
+            col_order,
+            dggs_col,
+            lambda cells: self._tree_compact(cells, parent_res),
+            _child,
+            parent_res,
+            self.get_resolution,
+            self.children_at_res,
+        )
 
 
 class ISEA7HVectorIndexer(DGGALHexVectorIndexer):
@@ -543,15 +624,21 @@ class RTEA7HZ7VectorIndexer(DGGALHexVectorIndexer):
     DGGRS_CLASS = "RTEA7H_Z7"
 
 
-class ISEA3HVectorIndexer(DGGALHexVectorIndexer):
+class DGGAL3HVectorIndexer(DGGALHexVectorIndexer):
+    """Aperture 3, compacted two levels at a time (as an aperture-9 grid)."""
+
+    COMPACTION_STEP = 2
+
+
+class ISEA3HVectorIndexer(DGGAL3HVectorIndexer):
     DGGRS_CLASS = "ISEA3H"
 
 
-class IVEA3HVectorIndexer(DGGALHexVectorIndexer):
+class IVEA3HVectorIndexer(DGGAL3HVectorIndexer):
     DGGRS_CLASS = "IVEA3H"
 
 
-class RTEA3HVectorIndexer(DGGALHexVectorIndexer):
+class RTEA3HVectorIndexer(DGGAL3HVectorIndexer):
     DGGRS_CLASS = "RTEA3H"
 
 

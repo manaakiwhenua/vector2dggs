@@ -567,6 +567,11 @@ def _dataset_metadata(
         "parent_resolution": parent_res,
         "mode": mode,
         "compact": compact,
+        "compaction": (
+            {"expansion": indexer.COMPACTION_EXPANSION, "step": indexer.COMPACTION_STEP}
+            if compact
+            else None
+        ),
         "cell_id": cell_id,
         **indexer.grid_metadata(),
         "libraries": indexer.library_versions(),
@@ -1868,6 +1873,18 @@ def _index(
         else indexer
     )
     parent_res = get_parent_res(dggs, parent_res, resolution)
+    short = (resolution - parent_res) % indexer.COMPACTION_STEP
+    if compact and short:
+        LOGGER.warning(
+            "%s compacts %d levels at a time: with -r %d -pr %d the coarsest "
+            "compacted cell is level %d, not %d",
+            dggs,
+            indexer.COMPACTION_STEP,
+            resolution,
+            parent_res,
+            parent_res + short,
+            parent_res,
+        )
     metadata = _dataset_metadata(
         indexer, resolution, parent_res, mode, compact, cell_id
     )
