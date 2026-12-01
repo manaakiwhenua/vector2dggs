@@ -19,6 +19,10 @@ dggal.pydggal_setup(dggal.Application(appGlobals=globals()))
 
 _NULL_ZONE = 2**64 - 1
 
+# The OGC DGGRS register (OGC API - DGGS Annex B). The 4R, RTEA, Z7 and
+# NUNIQ grids are not registered.
+_OGC_DGGRS = "https://www.opengis.net/def/dggrs/OGC/1.0/"
+
 
 @cache
 def _dggrs(class_name: str) -> Any:
@@ -425,12 +429,14 @@ class ISEA9RVectorIndexer(DGGALVectorIndexer):
     """ISEA projection, rhombic zones, refinement ratio 9."""
 
     DGGRS_CLASS = "ISEA9R"
+    CODESPACE = _OGC_DGGRS + "ISEA9R"
 
 
 class IVEA9RVectorIndexer(DGGALVectorIndexer):
     """IVEA projection, rhombic zones, refinement ratio 9."""
 
     DGGRS_CLASS = "IVEA9R"
+    CODESPACE = _OGC_DGGRS + "IVEA9R"
 
 
 class RTEA9RVectorIndexer(DGGALVectorIndexer):
@@ -600,10 +606,12 @@ class DGGALHexVectorIndexer(DGGALVectorIndexer):
 
 class ISEA7HVectorIndexer(DGGALHexVectorIndexer):
     DGGRS_CLASS = "ISEA7H"
+    CODESPACE = _OGC_DGGRS + "ISEA7H"
 
 
 class IVEA7HVectorIndexer(DGGALHexVectorIndexer):
     DGGRS_CLASS = "IVEA7H"
+    CODESPACE = _OGC_DGGRS + "IVEA7H"
 
 
 class RTEA7HVectorIndexer(DGGALHexVectorIndexer):
@@ -632,10 +640,12 @@ class DGGAL3HVectorIndexer(DGGALHexVectorIndexer):
 
 class ISEA3HVectorIndexer(DGGAL3HVectorIndexer):
     DGGRS_CLASS = "ISEA3H"
+    CODESPACE = _OGC_DGGRS + "ISEA3H"
 
 
 class IVEA3HVectorIndexer(DGGAL3HVectorIndexer):
     DGGRS_CLASS = "IVEA3H"
+    CODESPACE = _OGC_DGGRS + "IVEA3H"
 
 
 class RTEA3HVectorIndexer(DGGAL3HVectorIndexer):
@@ -653,6 +663,7 @@ class HEALPixVectorIndexer(DGGALVectorIndexer):
     """
 
     DGGRS_CLASS = "HEALPix"
+    CODESPACE = _OGC_DGGRS + "HEALPix"
 
     def needs_rendering(self, emit_string: bool) -> bool:
         return True
@@ -677,3 +688,4 @@ class GNOSISGlobalGridVectorIndexer(DGGALVectorIndexer):
     """
 
     DGGRS_CLASS = "GNOSISGlobalGrid"
+    CODESPACE = _OGC_DGGRS + "GNOSISGlobalGrid"

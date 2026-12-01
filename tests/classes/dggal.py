@@ -221,6 +221,25 @@ class DGGALGridScenarios:
             direct._first_sub_zone(d, parent, 2), int(d.getFirstSubZone(parent, 2))
         )
 
+    def test_codespace_is_the_registered_ogc_uri(self):
+        registered = {
+            "ISEA3H",
+            "ISEA7H",
+            "ISEA9R",
+            "IVEA3H",
+            "IVEA7H",
+            "IVEA9R",
+            "HEALPix",
+            "GNOSISGlobalGrid",
+        }
+        cls = self.centre.DGGRS_CLASS
+        want = (
+            f"https://www.opengis.net/def/dggrs/OGC/1.0/{cls}"
+            if cls in registered
+            else None
+        )
+        self.assertEqual(self.centre.grid_metadata()["codespace"], want)
+
     def test_resolution_floor_helper(self):
         ancestor = self.centre._cell_at(174.7, -41.3, self.res - 3)
         result = VectorIndexer._enforce_resolution_floor(
