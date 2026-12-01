@@ -24,6 +24,15 @@ MIN_IVEA9R, MAX_IVEA9R = 0, 16
 MIN_RTEA9R, MAX_RTEA9R = 0, 16
 MIN_HEALPIX, MAX_HEALPIX = 0, 26
 MIN_GNOSIS, MAX_GNOSIS = 0, 28
+MIN_ISEA7H, MAX_ISEA7H = 0, 19
+MIN_IVEA7H, MAX_IVEA7H = 0, 19
+MIN_RTEA7H, MAX_RTEA7H = 0, 19
+MIN_ISEA7H_Z7, MAX_ISEA7H_Z7 = 0, 19
+MIN_IVEA7H_Z7, MAX_IVEA7H_Z7 = 0, 19
+MIN_RTEA7H_Z7, MAX_RTEA7H_Z7 = 0, 19
+MIN_ISEA3H, MAX_ISEA3H = 0, 33
+MIN_IVEA3H, MAX_IVEA3H = 0, 33
+MIN_RTEA3H, MAX_RTEA3H = 0, 33
 DGGS_MAX_RES = {
     "h3": MAX_H3,
     "rhp": MAX_RHP,
@@ -38,6 +47,15 @@ DGGS_MAX_RES = {
     "rtea9r": MAX_RTEA9R,
     "healpix": MAX_HEALPIX,
     "gnosis": MAX_GNOSIS,
+    "isea7h": MAX_ISEA7H,
+    "ivea7h": MAX_IVEA7H,
+    "rtea7h": MAX_RTEA7H,
+    "isea7h_z7": MAX_ISEA7H_Z7,
+    "ivea7h_z7": MAX_IVEA7H_Z7,
+    "rtea7h_z7": MAX_RTEA7H_Z7,
+    "isea3h": MAX_ISEA3H,
+    "ivea3h": MAX_IVEA3H,
+    "rtea3h": MAX_RTEA3H,
 }
 
 EARTH_MEAN_RADIUS_M = 6_371_008.8
@@ -134,6 +152,15 @@ DEFAULT_DGGS_PARENT_RES = {
     "rtea9r": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
     "healpix": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
     "gnosis": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "isea7h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "ivea7h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "rtea7h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "isea7h_z7": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "ivea7h_z7": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "rtea7h_z7": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "isea3h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "ivea3h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
+    "rtea3h": lambda resolution: max(0, resolution - DEFAULT_PARENT_OFFSET),
 }
 
 DEFAULT_PARENT_OFFSET = 6

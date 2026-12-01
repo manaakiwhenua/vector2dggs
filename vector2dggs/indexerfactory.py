@@ -21,6 +21,15 @@ INDEXER_LOOKUP: dict[str, tuple[str, str]] = {
         "vector2dggs.indexers.dggalvectorindexer",
         "GNOSISGlobalGridVectorIndexer",
     ),
+    "isea7h": ("vector2dggs.indexers.dggalvectorindexer", "ISEA7HVectorIndexer"),
+    "ivea7h": ("vector2dggs.indexers.dggalvectorindexer", "IVEA7HVectorIndexer"),
+    "rtea7h": ("vector2dggs.indexers.dggalvectorindexer", "RTEA7HVectorIndexer"),
+    "isea7h_z7": ("vector2dggs.indexers.dggalvectorindexer", "ISEA7HZ7VectorIndexer"),
+    "ivea7h_z7": ("vector2dggs.indexers.dggalvectorindexer", "IVEA7HZ7VectorIndexer"),
+    "rtea7h_z7": ("vector2dggs.indexers.dggalvectorindexer", "RTEA7HZ7VectorIndexer"),
+    "isea3h": ("vector2dggs.indexers.dggalvectorindexer", "ISEA3HVectorIndexer"),
+    "ivea3h": ("vector2dggs.indexers.dggalvectorindexer", "IVEA3HVectorIndexer"),
+    "rtea3h": ("vector2dggs.indexers.dggalvectorindexer", "RTEA3HVectorIndexer"),
 }
 
 

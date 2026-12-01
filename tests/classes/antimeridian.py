@@ -143,6 +143,8 @@ class TestUnwrappedLongitudes(TestCase):
         "isea9r": 7,
         "healpix": 12,
         "gnosis": 12,
+        "isea7h": 9,
+        "isea3h": 16,
     }
 
     def _backends(self):

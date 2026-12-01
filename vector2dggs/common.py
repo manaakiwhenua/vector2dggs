@@ -83,6 +83,10 @@ class UnknownAttributeError(ValueError):
     pass
 
 
+class CompactionError(ValueError):
+    pass
+
+
 class CellIdError(ValueError):
     """Raised when --cell-id uint64 is requested for a string-only DGGS."""
 
@@ -98,6 +102,14 @@ def check_cell_id(cell_id: str, indexer: VectorIndexer[Any]) -> None:
         raise CellIdError(
             f"--cell-id uint64 is not supported for '{indexer.dggs}': its cell IDs "
             "are strings with no integer form. Only 'string' is available."
+        )
+
+
+def check_compaction(compact: bool, indexer: VectorIndexer[Any]) -> None:
+    if compact and not indexer.SUPPORTS_COMPACTION:
+        raise CompactionError(
+            f"--compact is not supported for '{indexer.dggs}': its cells have "
+            "several parents, so there is no compaction rule for it yet"
         )
 
 
@@ -1841,6 +1853,7 @@ def _index(
     check_cell_id(cell_id, indexer)
     check_mode(mode, indexer)
     check_resolution_range(resolution, indexer)
+    check_compaction(compact, indexer)
     cell_area_m2 = indexer.cell_area_m2(resolution)
     # WITHIN is never asked of a backend, whose answer would be per-piece:
     # a cell wholly inside a feature need not be wholly inside any one

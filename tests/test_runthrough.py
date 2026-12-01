@@ -263,7 +263,9 @@ with contextlib.suppress(ImportError):
 with contextlib.suppress(ImportError):
     from .classes.runthrough import TestGNOSIS as TestGNOSIS
     from .classes.runthrough import TestHEALPix as TestHEALPix
+    from .classes.runthrough import TestISEA3H as TestISEA3H
     from .classes.runthrough import TestISEA4R as TestISEA4R
+    from .classes.runthrough import TestISEA7H as TestISEA7H
     from .classes.runthrough import TestISEA9R as TestISEA9R
 with contextlib.suppress(ImportError):
     from .classes.containment_mode import (
@@ -273,12 +275,21 @@ with contextlib.suppress(ImportError):
         TestHEALPixContainmentMode as TestHEALPixContainmentMode,
     )
     from .classes.containment_mode import (
+        TestISEA3HContainmentMode as TestISEA3HContainmentMode,
+    )
+    from .classes.containment_mode import (
+        TestISEA7HContainmentMode as TestISEA7HContainmentMode,
+    )
+    from .classes.containment_mode import (
         TestISEA9RContainmentMode as TestISEA9RContainmentMode,
     )
 with contextlib.suppress(ImportError):
     from .classes.dggal import TestGNOSISGrid as TestGNOSISGrid
     from .classes.dggal import TestHEALPixGrid as TestHEALPixGrid
+    from .classes.dggal import TestISEA3HGrid as TestISEA3HGrid
     from .classes.dggal import TestISEA4RGrid as TestISEA4RGrid
+    from .classes.dggal import TestISEA7HGrid as TestISEA7HGrid
+    from .classes.dggal import TestISEA7HZ7Grid as TestISEA7HZ7Grid
     from .classes.dggal import TestISEA9RGrid as TestISEA9RGrid
 
 

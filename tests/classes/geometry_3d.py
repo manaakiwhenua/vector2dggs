@@ -12,7 +12,18 @@ from vector2dggs.indexerfactory import indexer_instance
 
 from .base import TestRunthrough, skip_unless_backend
 
-BACKENDS = ("h3", "rhp", "s2", "a5", "geohash", "isea9r", "healpix", "gnosis")
+BACKENDS = (
+    "h3",
+    "rhp",
+    "s2",
+    "a5",
+    "geohash",
+    "isea9r",
+    "healpix",
+    "gnosis",
+    "isea7h",
+    "isea3h",
+)
 RES = {
     "h3": 8,
     "s2": 13,
@@ -22,6 +33,8 @@ RES = {
     "isea9r": 8,
     "healpix": 13,
     "gnosis": 13,
+    "isea7h": 9,
+    "isea3h": 16,
 }
 
 

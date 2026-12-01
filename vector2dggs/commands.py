@@ -47,6 +47,15 @@ _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     ("rtea9r", "RTEA9R", 0, const.MAX_RTEA9R, {"int_cells": True}),
     ("healpix", "HEALPix", 0, const.MAX_HEALPIX, {"int_cells": True}),
     ("gnosis", "GNOSIS Global Grid", 0, const.MAX_GNOSIS, {"int_cells": True}),
+    ("isea7h", "ISEA7H", 0, const.MAX_ISEA7H, {"int_cells": True}),
+    ("ivea7h", "IVEA7H", 0, const.MAX_IVEA7H, {"int_cells": True}),
+    ("rtea7h", "RTEA7H", 0, const.MAX_RTEA7H, {"int_cells": True}),
+    ("isea7h_z7", "ISEA7H_Z7", 0, const.MAX_ISEA7H_Z7, {"int_cells": True}),
+    ("ivea7h_z7", "IVEA7H_Z7", 0, const.MAX_IVEA7H_Z7, {"int_cells": True}),
+    ("rtea7h_z7", "RTEA7H_Z7", 0, const.MAX_RTEA7H_Z7, {"int_cells": True}),
+    ("isea3h", "ISEA3H", 0, const.MAX_ISEA3H, {"int_cells": True}),
+    ("ivea3h", "IVEA3H", 0, const.MAX_IVEA3H, {"int_cells": True}),
+    ("rtea3h", "RTEA3H", 0, const.MAX_RTEA3H, {"int_cells": True}),
 )
 
 (
@@ -63,6 +72,15 @@ _SPECS: tuple[tuple[str, str, int, int, dict[str, Any]], ...] = (
     rtea9r,
     healpix,
     gnosis,
+    isea7h,
+    ivea7h,
+    rtea7h,
+    isea7h_z7,
+    ivea7h_z7,
+    rtea7h_z7,
+    isea3h,
+    ivea3h,
+    rtea3h,
 ) = (
     make_dggs_command(key, key, display, min_res, max_res, **options)
     for key, display, min_res, max_res, options in _SPECS
@@ -82,4 +100,13 @@ COMMANDS = (
     rtea9r,
     healpix,
     gnosis,
+    isea7h,
+    ivea7h,
+    rtea7h,
+    isea7h_z7,
+    ivea7h_z7,
+    rtea7h_z7,
+    isea3h,
+    ivea3h,
+    rtea3h,
 )

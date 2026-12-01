@@ -1,3 +1,4 @@
+import pathlib
 from unittest import TestCase
 
 import geopandas as gpd
@@ -17,7 +18,15 @@ REGION = Polygon(
     [box(174.72, -41.30, 174.78, -41.25).exterior.coords],
 )
 LINE = LineString([(174.55, -41.45), (174.70, -41.20), (174.95, -41.35)])
-RES = {"isea9r": 9, "healpix": 14, "isea4r": 14, "gnosis": 13}
+RES = {
+    "isea9r": 9,
+    "healpix": 14,
+    "isea4r": 14,
+    "gnosis": 13,
+    "isea7h": 10,
+    "isea7h_z7": 10,
+    "isea3h": 18,
+}
 
 
 class DGGALGridScenarios:
@@ -295,6 +304,98 @@ class TestHEALPixGrid(DGGALGridScenarios, TestCase):
 
 class TestISEA4RGrid(DGGALGridScenarios, TestCase):
     DGGS = "isea4r"
+
+
+class HexGridScenarios(DGGALGridScenarios):
+    """The nested grids' contracts, with partitioning by primary parent and
+    compaction rejected."""
+
+    def test_primary_parent_is_the_centroid_parent_else_the_first(self):
+        d = self.dggrs
+        null = 2**64 - 1
+        zones = self._bbox_zones(REGION)
+        self.assertGreater(len(zones), 100)
+        for z in zones.tolist():
+            parent = int(d.getZonePrimaryParent(z))
+            centroid_parent = int(d.getZoneCentroidParent(z))
+            want = (
+                centroid_parent
+                if centroid_parent != null and d.getMaxParents() == 3
+                else int(d.getZoneParents(z)[0])
+            )
+            self.assertEqual(parent, want)
+            self.assertIn(parent, [int(p) for p in d.getZoneParents(z)])
+        (ancestor,) = self.centre._ancestors(zones[:1], self.res - 3).tolist()
+        walked = int(zones[0])
+        for _ in range(3):
+            walked = int(d.getZonePrimaryParent(walked))
+        self.assertEqual(ancestor, walked)
+
+    def test_parent_partition_is_an_ancestor_at_parent_res(self):
+        cells = self.centre._polyfill_polygon(REGION, self.res)[:50]
+        df = pd.DataFrame({"fid": 1}, index=pd.Index(cells))
+        parent_res = self.res - 3
+        out = self.centre.secondary_index(df, parent_res)
+        col = f"{self.DGGS}_{parent_res:02}"
+        for cell, parent in zip(out.index, out[col], strict=True):
+            walked = int(cell)
+            for _ in range(self.res - parent_res):
+                walked = int(self.dggrs.getZonePrimaryParent(walked))
+            self.assertEqual(int(parent), walked)
+
+    def test_neighbours_are_the_edge_neighbours(self):
+        cell = self.centre._cell_at(174.7, -41.3, self.res)
+        self.assertEqual(
+            set(self.centre._neighbours(cell)),
+            {int(n) for n in self.dggrs.getZoneNeighbors(cell)},
+        )
+        self.assertIn(len(self.centre._neighbours(cell)), (5, 6))
+
+    def test_neighbours_are_at_most_six(self):
+        self.assertEqual(self.dggrs.getMaxNeighbors(), 6)
+
+    def test_compaction_round_trips_and_respects_the_floor(self):
+        import tempfile
+
+        import click
+
+        from vector2dggs import commands
+
+        self.assertFalse(self.centre.SUPPORTS_COMPACTION)
+        with self.assertRaises(NotImplementedError):
+            self.centre.compaction(pd.DataFrame(), self.res, [], "c", "id", 0)
+        # rejected by the CLI before any output exists
+        with tempfile.TemporaryDirectory() as tmp:
+            out = f"{tmp}/out"
+            with self.assertRaisesRegex(click.BadParameter, "--compact is not"):
+                getattr(commands, self.DGGS)(
+                    ["tests/data/se-island.gpkg", out, "-r", "5", "-co"],
+                    standalone_mode=False,
+                )
+            self.assertFalse(pathlib.Path(out).exists())
+
+    def test_resolution_floor_helper(self):
+        self.skipTest("only compaction uses the resolution floor")
+
+
+class TestISEA7HGrid(HexGridScenarios, TestCase):
+    DGGS = "isea7h"
+
+
+class TestISEA7HZ7Grid(HexGridScenarios, TestCase):
+    DGGS = "isea7h_z7"
+
+    def test_identifiers_exceed_int64(self):
+        cell = self.centre._cell_at(174.7, -41.3, self.res)
+        self.assertGreaterEqual(cell, 2**63)
+        (uniq,) = self.centre.cells_to_uint64([cell]).tolist()
+        self.assertEqual(uniq, cell)
+        (text,) = self.centre.cells_to_string([cell])
+        self.assertEqual(self.centre._zone(text), cell)
+
+
+class TestISEA3HGrid(HexGridScenarios, TestCase):
+    DGGS = "isea3h"
 
 
 class TestGNOSISGrid(DGGALGridScenarios, TestCase):
